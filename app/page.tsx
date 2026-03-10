@@ -1,65 +1,141 @@
-import Image from "next/image";
+  "use client";
 
-export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+  import { useState, useEffect } from "react";
+  import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
+  import { characters, Character } from "@/data/characters";
+  import Navbar from "@/components/Navbar";
+  import CharacterCarousel from "@/components/CharacterCarousel";
+  import CharacterDetails from "@/components/CharacterDetails";
+
+  const BACKGROUND_BLUE = "#1a3673"; // Estimated from reference
+
+  export default function Home() {
+    const [selectedCharacter, setSelectedCharacter] = useState<Character>(characters[0]);
+    const [detailsVisible, setDetailsVisible] = useState(false);
+
+    // Parallax values
+    const mouseX = useMotionValue(0);
+    const mouseY = useMotionValue(0);
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+      const { innerWidth, innerHeight } = window;
+      mouseX.set((e.clientX - innerWidth / 2) / innerWidth);
+      mouseY.set((e.clientY - innerHeight / 2) / innerHeight);
+    };
+
+    // Layer 1 - Background gradient (2-4px)
+    const bgX = useTransform(mouseX, [-0.5, 0.5], [-4, 4]);
+    const bgY = useTransform(mouseY, [-0.5, 0.5], [-4, 4]);
+
+    // Layer 2 - Glow / Overlays (6-10px)
+    const glowX = useTransform(mouseX, [-0.5, 0.5], [-10, 10]);
+    const glowY = useTransform(mouseY, [-0.5, 0.5], [-10, 10]);
+
+    // Layer 3 - Main hero image (15-25px)
+    const heroX = useTransform(mouseX, [-0.5, 0.5], [-25, 25]);
+    const heroY = useTransform(mouseY, [-0.5, 0.5], [-25, 25]);
+
+    // Layer 4 - Carousel (5-8px)
+    const carouselX = useTransform(mouseX, [-0.5, 0.5], [-8, 8]);
+    const carouselY = useTransform(mouseY, [-0.5, 0.5], [-8, 8]);
+
+    // Layer 5 - Title text (3-6px)
+    const titleX = useTransform(mouseX, [-0.5, 0.5], [-6, 6]);
+    const titleY = useTransform(mouseY, [-0.5, 0.5], [-6, 6]);
+
+    useEffect(() => {
+      const handlePopState = () => {
+        if (window.location.hash !== "#details" && detailsVisible) {
+          setDetailsVisible(false);
+        } else if (window.location.hash === "#details" && !detailsVisible) {
+          setDetailsVisible(true);
+        }
+      };
+      window.addEventListener("popstate", handlePopState);
+      return () => window.removeEventListener("popstate", handlePopState);
+    }, [detailsVisible]);
+
+    const handleSelectCharacter = (character: Character) => {
+      if (selectedCharacter.id === character.id) {
+        if (!detailsVisible) {
+          window.history.pushState(null, "", "#details");
+          setDetailsVisible(true);
+        }
+      } else {
+        setSelectedCharacter(character);
+      }
+    };
+
+    const handleCloseDetails = () => {
+      setDetailsVisible(false);
+      window.history.replaceState(null, "", window.location.pathname);
+    };
+
+    return (
+      <main 
+        className="relative min-h-screen w-full flex flex-col overflow-hidden selection:bg-red-500/30 font-sans"
+        style={{ backgroundColor: BACKGROUND_BLUE }}
+        onMouseMove={handleMouseMove}
+      >
+        {/* Dynamic Background is removed in favor of solid color reference or subtle parallax background */}
+        <motion.div className="absolute inset-0 z-0" style={{ x: bgX, y: bgY }}>
+          {/* Reference does not have gradients or noise, it's a deep solid blue */}
+          <div className="absolute inset-0 bg-[#1a3673]" />
+        </motion.div>
+
+        <Navbar onHomeClick={handleCloseDetails} />
+
+        <div className="flex-grow flex flex-col relative z-20 pt-24 pb-8 h-full min-h-screen">
+          <AnimatePresence mode="sync">
+            {!detailsVisible && (
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.3 } }}
+                className="flex-grow flex flex-col justify-between w-full h-full"
+              >
+                <div className="px-8 sm:px-16 w-full max-w-[1600px] mx-auto pointer-events-none">
+                  <motion.div style={{ x: titleX, y: titleY }}>
+                    <motion.div
+                      initial={{ opacity: 0, y: 30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.8, delay: 0.2 }}
+                      className="mt-8"
+                    >
+                      <h1 className="text-white font-black text-6xl sm:text-7xl md:text-8xl lg:text-[7rem] tracking-tight leading-[0.9] uppercase" style={{ WebkitTextStroke: "1px rgba(255,255,255,0.1)" }}>
+                        Choose
+                      </h1>
+                      <h2 className="text-white font-black text-6xl sm:text-7xl md:text-8xl lg:text-[7rem] tracking-tight leading-[0.9] uppercase">
+                        Character
+                      </h2>
+                      {/* Thin red line from reference */}
+                      <div className="h-[2px] bg-red-600 w-full max-w-4xl mt-6 opacity-80" />
+                    </motion.div>
+                  </motion.div>
+                </div>
+
+                <div className="flex-grow flex flex-col justify-end">
+                  {/* Carousel is now vertically centered relative to available space */}
+                  <motion.div style={{ x: carouselX, y: carouselY }} className="w-full relative transform -translate-y-8">
+                    <CharacterCarousel
+                      characters={characters}
+                      selectedCharacter={selectedCharacter}
+                      onSelectCharacter={handleSelectCharacter}
+                    />
+                  </motion.div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <CharacterDetails 
+          characters={characters}
+          character={selectedCharacter}
+          isVisible={detailsVisible}
+          onClose={handleCloseDetails}
+          onSelectCharacter={handleSelectCharacter}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
       </main>
-    </div>
-  );
-}
+    );
+  }
